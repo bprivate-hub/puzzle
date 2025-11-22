@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>하늘T와 함께하는 직사각형 퍼즐</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-900 text-slate-100">
+  <div class="max-w-6xl mx-auto p-4 md:p-8">
+    <!-- 헤더 -->
+    <header class="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-6">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight">
+          하늘T와 함께하는 직사각형 퍼즐
+        </h1>
+        <p class="text-slate-400 text-sm">
+          정사각형 격자를 직사각형들로 정확히 분할하세요 · 각 직사각형 안에는 숫자가 1개, 숫자 = 넓이
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="puzzleSelect"
+                class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm">
+          <optgroup label="퍼즐 선택">
+            <option value="size-4">4×4 퍼즐</option>
+            <option value="size-5">5×5 퍼즐</option>
+            <option value="size-6">6×6 퍼즐</option>
+            <option value="size-7">7×7 퍼즐</option>
+            <option value="size-8">8×8 퍼즐</option>
+            <option value="size-9">9×9 퍼즐</option>
+            <option value="size-10">10×10 퍼즐</option>
+          </optgroup>
+        </select>
+        <button id="resetBtn"
+                class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-sm">
+          모두 지우기
+        </button>
+        <button id="eraseToggleBtn"
+                class="px-4 py-2 rounded-xl bg-amber-400/80 hover:bg-amber-400 text-slate-900 text-sm font-bold">
+          지우개 모드: OFF
+        </button>
+        <button id="hintBtn"
+                class="px-4 py-2 rounded-xl bg-violet-400/90 hover:bg-violet-400 text-slate-900 text-sm font-bold">
+          소인수분해 힌트 보기
+        </button>
+        <button id="checkBtn"
+                class="px-4 py-2 rounded-xl bg-emerald-400/90 hover:bg-emerald-400 text-slate-900 text-sm font-bold">
+          정답 확인
+        </button>
+      </div>
+    </header>
+
+    <section class="grid md:grid-cols-[1.2fr,0.8fr] gap-4">
+      <!-- 좌측: 퍼즐 보드 -->
+      <div class="p-4 rounded-2xl bg-slate-800/50 ring-1 ring-slate-700/60">
+        <div class="flex items-center justify-between mb-3 text-sm">
+          <div>
+            <span class="text-slate-400">선택된 퍼즐:</span>
+            <span id="puzzleName" class="font-semibold ml-1">-</span>
+          </div>
+          <div class="flex gap-4 text-xs md:text-sm">
+            <div>격자 크기: <span id="sizeInfo" class="font-semibold">-</span></div>
+            <div>직사각형 개수: <span id="rectCount" class="font-semibold">0</span></div>
+            <div>채운 칸: <span id="filledInfo" class="font-semibold">0/0</span></div>
+          </div>
+        </div>
+        <div id="board"
+             class="grid gap-1 bg-slate-900/80 p-2 rounded-2xl border border-slate-700 select-none">
+        </div>
+        <p class="mt-2 text-xs text-slate-400">
+          직사각형 그리기: <strong>시작 칸을 클릭</strong>한 뒤, <strong>끝 칸을 다시 클릭</strong>합니다.<br/>
+          마우스를 옮기면 하늘색 링으로 미리보기가 표시됩니다.<br/>
+          <strong>시작점 취소</strong>: ESC 키 또는 빈 칸 위에서 마우스 오른쪽 버튼.<br/>
+          <strong>직사각형 삭제</strong>: 이미 그린 직사각형 위에서 마우스 오른쪽 버튼
+          (또는 지우개 모드 ON 후 왼쪽 클릭).
+        </p>
+      </div>
+
+      <!-- 우측: 설명/도움말 -->
+      <div class="flex flex-col gap-4">
+        <div class="p-4 rounded-2xl bg-slate-800/50 ring-1 ring-slate-700/60">
+          <h2 class="font-bold mb-2">규칙</h2>
+          <ul class="text-sm text-slate-300 list-disc pl-5 space-y-1">
+            <li>모든 칸을 <strong>겹치지 않는 직사각형</strong>들로 정확히 채운다.</li>
+            <li>각 직사각형 안에는 <strong>숫자가 정확히 하나</strong>만 있어야 한다.</li>
+            <li>숫자는 그 직사각형의 <strong>넓이(칸 수)</strong>와 같아야 한다.</li>
+            <li>직사각형은 격자의 칸을 따라야 하며, 기울어진 모양은 안 된다.</li>
+          </ul>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-800/50 ring-1 ring-slate-700/60">
+          <h2 class="font-bold mb-2">수학 연결</h2>
+          <p class="text-sm text-slate-300 mb-1">
+            각 퍼즐의 숫자들 중 <strong>약 1/3은 소수(2, 3, 5, 7)</strong>, 나머지는 <strong>합성수</strong>입니다.
+          </p>
+          <p class="text-sm text-slate-300">
+            소수는 약수가 1과 자기 자신뿐이라 가능한 직사각형 모양이 제한적이고,
+            합성수는 다양한 약수쌍을 가져 더 많은 모양이 가능합니다.
+            퍼즐을 풀면서 자연스럽게 <strong>소수·합성수, 약수 쌍, 소인수분해</strong>를 함께 생각하게 됩니다.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-800/50 ring-1 ring-slate-700/60 text-xs text-slate-400">
+          <h2 class="font-bold mb-1 text-slate-200">TIP (수업 활용)</h2>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>먼저 <strong>소수 넓이 숫자</strong>만 찾아서 어떤 직사각형이 가능한지 탐색하게 한 뒤, 합성수 영역으로 확장해 보게 하면 좋습니다.</li>
+            <li>같은 넓이를 갖는 직사각형을 여러 위치에서 만들어 보게 하여, 약수쌍의 개수와 직사각형 모양 다양성의 관계를 토론할 수 있습니다.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 소인수분해 힌트 모달 -->
+  <div id="hintModal"
+       class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-11/12 p-4 md:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-bold text-lg">소인수분해 힌트</h2>
+        <button id="closeHintBtn"
+                class="px-2 py-1 text-xs rounded-lg bg-slate-700 hover:bg-slate-600">
+          닫기
+        </button>
+      </div>
+      <div id="hintContent" class="text-sm text-slate-200 space-y-2 max-h-72 overflow-y-auto">
+      </div>
+      <p class="mt-3 text-xs text-slate-400">
+        ※ 가로·세로 길이는 현재 퍼즐의 격자 크기(예: 5×5, 8×8)를 넘을 수 없습니다.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // -------- 퍼즐 데이터: 각 퍼즐은 실제로 완전 타일링 가능 --------
+    const PUZZLES = [
+      {
+        id: 'size-4',
+        name: '4×4 퍼즐',
+        size: 4,
+        clues: [
+          { r: 0, c: 1, value: 2 },  // 1×2 세로
+          { r: 1, c: 0, value: 4 },  // 4×1 세로
+          { r: 0, c: 2, value: 4 },  // 2×2
+          { r: 2, c: 2, value: 6 }   // 2×3
+        ]
+      },
+      {
+        id: 'size-5',
+        name: '5×5 퍼즐',
+        size: 5,
+        clues: [
+          { r: 0, c: 0, value: 2 },
+          { r: 0, c: 3, value: 3 },
+          { r: 1, c: 0, value: 4 },
+          { r: 3, c: 3, value: 4 },
+          { r: 1, c: 3, value: 6 },
+          { r: 3, c: 1, value: 6 }
+        ]
+      },
+      {
+        id: 'size-6',
+        name: '6×6 퍼즐',
+        size: 6,
+        clues: [
+          { r: 0, c: 0, value: 2 },
+          { r: 0, c: 3, value: 3 },
+          { r: 1, c: 5, value: 3 },
+          { r: 1, c: 0, value: 4 },
+          { r: 3, c: 1, value: 4 },
+          { r: 1, c: 3, value: 6 },
+          { r: 4, c: 4, value: 6 },
+          { r: 4, c: 1, value: 8 }
+        ]
+      },
+      {
+        id: 'size-7',
+        name: '7×7 퍼즐',
+        size: 7,
+        clues: [
+          { r: 0, c: 1, value: 3 },
+          { r: 0, c: 4, value: 4 },
+          { r: 1, c: 0, value: 4 },
+          { r: 1, c: 3, value: 6 },
+          { r: 1, c: 5, value: 4 },
+          { r: 3, c: 1, value: 6 },
+          { r: 3, c: 3, value: 2 },
+          { r: 3, c: 5, value: 6 },
+          { r: 5, c: 0, value: 4 },
+          { r: 5, c: 2, value: 4 },
+          { r: 5, c: 5, value: 6 }
+        ]
+      },
+      {
+        id: 'size-8',
+        name: '8×8 퍼즐',
+        size: 8,
+        clues: [
+          { r: 0, c: 0, value: 2 },
+          { r: 0, c: 3, value: 3 },
+          { r: 0, c: 5, value: 4 },
+          { r: 1, c: 7, value: 4 },
+          { r: 2, c: 5, value: 4 },
+          { r: 2, c: 0, value: 6 },
+          { r: 4, c: 2, value: 6 },
+          { r: 5, c: 6, value: 8 },
+          { r: 2, c: 3, value: 9 },
+          { r: 6, c: 2, value: 18 }
+        ]
+      },
+      {
+        id: 'size-9',
+        name: '9×9 퍼즐',
+        size: 9,
+        clues: [
+          { r: 0, c: 1, value: 3 },
+          { r: 0, c: 4, value: 3 },
+          { r: 0, c: 7, value: 3 },
+          { r: 1, c: 0, value: 4 },
+          { r: 2, c: 2, value: 3 },
+          { r: 2, c: 3, value: 6 },
+          { r: 2, c: 5, value: 6 },
+          { r: 2, c: 7, value: 6 },
+          { r: 4, c: 0, value: 6 },
+          { r: 4, c: 3, value: 6 },
+          { r: 4, c: 6, value: 8 },
+          { r: 7, c: 1, value: 9 },
+          { r: 7, c: 4, value: 9 },
+          { r: 7, c: 7, value: 9 }
+        ]
+      },
+      {
+        id: 'size-10',
+        name: '10×10 퍼즐',
+        size: 10,
+        clues: [
+          { r: 0, c: 0, value: 2 },
+          { r: 0, c: 3, value: 3 },
+          { r: 1, c: 0, value: 4 },
+          { r: 3, c: 3, value: 4 },
+          { r: 1, c: 3, value: 6 },
+          { r: 3, c: 1, value: 6 },
+
+          { r: 0, c: 5, value: 2 },
+          { r: 0, c: 8, value: 3 },
+          { r: 1, c: 5, value: 4 },
+          { r: 3, c: 8, value: 4 },
+          { r: 1, c: 8, value: 6 },
+          { r: 3, c: 6, value: 6 },
+
+          { r: 5, c: 0, value: 2 },
+          { r: 5, c: 3, value: 3 },
+          { r: 6, c: 0, value: 4 },
+          { r: 8, c: 3, value: 4 },
+          { r: 6, c: 3, value: 6 },
+          { r: 8, c: 1, value: 6 },
+
+          { r: 5, c: 5, value: 2 },
+          { r: 5, c: 8, value: 3 },
+          { r: 6, c: 5, value: 4 },
+          { r: 8, c: 8, value: 4 },
+          { r: 6, c: 8, value: 6 },
+          { r: 8, c: 6, value: 6 }
+        ]
+      }
+    ];
+
+    const RECT_COLORS = [
+      'bg-emerald-500/40',
+      'bg-sky-500/40',
+      'bg-amber-400/40',
+      'bg-violet-400/40',
+      'bg-rose-400/40',
+      'bg-lime-400/40',
+      'bg-fuchsia-400/40',
+      'bg-cyan-400/40'
+    ];
+
+    const $ = (id) => document.getElementById(id);
+
+    const boardEl = $('board');
+    const puzzleSelectEl = $('puzzleSelect');
+    const resetBtn = $('resetBtn');
+    const eraseToggleBtn = $('eraseToggleBtn');
+    const hintBtn = $('hintBtn');
+    const checkBtn = $('checkBtn');
+
+    const puzzleNameEl = $('puzzleName');
+    const sizeInfoEl = $('sizeInfo');
+    const rectCountEl = $('rectCount');
+    const filledInfoEl = $('filledInfo');
+
+    const hintModalEl = $('hintModal');
+    const closeHintBtn = $('closeHintBtn');
+    const hintContentEl = $('hintContent');
+
+    let currentPuzzle = null;
+    let rectangles = []; // {r1,c1,r2,c2}
+    let eraseMode = false;
+    let startCell = null;
+    let hoverCell = null;
+
+    function showToast(text) {
+      const t = document.createElement('div');
+      t.textContent = text;
+      t.className =
+        'fixed left-1/2 -translate-x-1/2 bottom-6 bg-slate-800 text-slate-100 px-4 py-2 rounded-xl border border-slate-700 shadow-xl text-sm';
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2200);
+    }
+
+    function findPuzzleById(id) {
+      return PUZZLES.find((p) => p.id === id) || PUZZLES[0];
+    }
+
+    function isInsideRect(rect, r, c) {
+      return r >= rect.r1 && r <= rect.r2 && c >= rect.c1 && c <= rect.c2;
+    }
+
+    function findRectIndexAtCell(r, c) {
+      return rectangles.findIndex((rect) => isInsideRect(rect, r, c));
+    }
+
+    function computeCoverage(size, rects) {
+      const covered = Array.from({ length: size }, () => Array(size).fill(0));
+      for (const rect of rects) {
+        for (let r = rect.r1; r <= rect.r2; r++) {
+          for (let c = rect.c1; c <= rect.c2; c++) {
+            covered[r][c] += 1;
+          }
+        }
+      }
+      let filled = 0;
+      let overlaps = false;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (covered[r][c] > 0) filled++;
+          if (covered[r][c] > 1) overlaps = true;
+        }
+      }
+      return { covered, filled, overlaps };
+    }
+
+    function getClueAt(puzzle, r, c) {
+      return puzzle.clues.find((cl) => cl.r === r && cl.c === c) || null;
+    }
+
+    function primeFactorization(n) {
+      const res = [];
+      let x = n;
+      let d = 2;
+      while (d * d <= x) {
+        let cnt = 0;
+        while (x % d === 0) {
+          x /= d;
+          cnt++;
+        }
+        if (cnt > 0) res.push([d, cnt]);
+        d++;
+      }
+      if (x > 1) res.push([x, 1]);
+      return res;
+    }
+
+    function formatFactorization(n) {
+      if (n === 1) return '1';
+      const pf = primeFactorization(n);
+      return pf.map(([p, k]) => (k === 1 ? `${p}` : `${p}^${k}`)).join(' × ');
+    }
+
+    function factorPairsWithin(n, size) {
+      const pairs = [];
+      for (let a = 1; a <= size; a++) {
+        if (n % a === 0) {
+          const b = n / a;
+          if (b <= size) pairs.push([a, b]);
+        }
+      }
+      return pairs;
+    }
+
+    function render() {
+      if (!currentPuzzle) return;
+      const N = currentPuzzle.size;
+
+      puzzleNameEl.textContent = currentPuzzle.name;
+      sizeInfoEl.textContent = `${N}×${N}`;
+      rectCountEl.textContent = rectangles.length.toString();
+
+      const coverage = computeCoverage(N, rectangles);
+      filledInfoEl.textContent = `${coverage.filled}/${N * N}`;
+
+      boardEl.innerHTML = '';
+      boardEl.style.gridTemplateColumns = `repeat(${N}, minmax(0,1fr))`;
+
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const rectIdx = findRectIndexAtCell(r, c);
+          const clue = getClueAt(currentPuzzle, r, c);
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.dataset.row = String(r);
+          cell.dataset.col = String(c);
+
+          const classes = [
+            'relative',
+            'aspect-square',
+            'flex',
+            'items-center',
+            'justify-center',
+            'border',
+            'border-slate-700',
+            'rounded-md',
+            'text-base',
+            'md:text-lg',
+            'font-semibold',
+            'transition-colors',
+            'bg-slate-900',
+            'hover:border-slate-400'
+          ];
+
+          if (rectIdx >= 0) {
+            const colorClass = RECT_COLORS[rectIdx % RECT_COLORS.length];
+            classes.push(colorClass);
+          }
+
+          if (startCell && hoverCell) {
+            const rs = Math.min(startCell.r, hoverCell.r);
+            const re = Math.max(startCell.r, hoverCell.r);
+            const cs = Math.min(startCell.c, hoverCell.c);
+            const ce = Math.max(startCell.c, hoverCell.c);
+            if (r >= rs && r <= re && c >= cs && c <= ce) {
+              classes.push('ring-2', 'ring-cyan-300');
+            }
+          }
+
+          cell.className = classes.join(' ');
+
+          if (clue) {
+            const span = document.createElement('span');
+            span.textContent = clue.value;
+            span.className = 'z-10';
+            cell.appendChild(span);
+          }
+
+          boardEl.appendChild(cell);
+        }
+      }
+
+      eraseToggleBtn.textContent = `지우개 모드: ${eraseMode ? 'ON' : 'OFF'}`;
+      eraseToggleBtn.className =
+        'px-4 py-2 rounded-xl text-sm font-bold ' +
+        (eraseMode
+          ? 'bg-amber-400 text-slate-900'
+          : 'bg-amber-400/80 hover:bg-amber-400 text-slate-900');
+    }
+
+    function handleCellClick(r, c) {
+      if (!currentPuzzle) return;
+
+      if (eraseMode) {
+        const idx = findRectIndexAtCell(r, c);
+        if (idx >= 0) {
+          rectangles.splice(idx, 1);
+          startCell = null;
+          hoverCell = null;
+          render();
+        }
+        return;
+      }
+
+      if (!startCell) {
+        startCell = { r, c };
+        hoverCell = { r, c };
+        render();
+        return;
+      }
+
+      const r1 = Math.min(startCell.r, r);
+      const r2 = Math.max(startCell.r, r);
+      const c1 = Math.min(startCell.c, c);
+      const c2 = Math.max(startCell.c, c);
+
+      for (const rect of rectangles) {
+        const noOverlap =
+          r2 < rect.r1 || r1 > rect.r2 || c2 < rect.c1 || c1 > rect.c2;
+        if (!noOverlap) {
+          showToast('이미 그린 직사각형과 겹칩니다.');
+          startCell = null;
+          hoverCell = null;
+          render();
+          return;
+        }
+      }
+
+      rectangles.push({ r1, c1, r2, c2 });
+      startCell = null;
+      hoverCell = null;
+      render();
+    }
+
+    function handleCellHover(r, c) {
+      if (!startCell || eraseMode) return;
+      hoverCell = { r, c };
+      render();
+    }
+
+    function resetBoard() {
+      rectangles = [];
+      startCell = null;
+      hoverCell = null;
+      render();
+    }
+
+    function loadPuzzle(id) {
+      currentPuzzle = findPuzzleById(id);
+      resetBoard();
+    }
+
+    function toggleEraseMode() {
+      eraseMode = !eraseMode;
+      if (eraseMode) {
+        startCell = null;
+        hoverCell = null;
+      }
+      render();
+    }
+
+    function checkAnswer() {
+      if (!currentPuzzle) return;
+      const N = currentPuzzle.size;
+
+      if (rectangles.length === 0) {
+        showToast('먼저 직사각형들을 그려 보세요.');
+        return;
+      }
+
+      const { filled, overlaps } = computeCoverage(N, rectangles);
+
+      if (overlaps) {
+        showToast('직사각형끼리 겹치는 부분이 있습니다.');
+        return;
+      }
+
+      if (filled !== N * N) {
+        showToast('모든 칸이 채워지지 않았습니다.');
+        return;
+      }
+
+      for (const rect of rectangles) {
+        const width = rect.c2 - rect.c1 + 1;
+        const height = rect.r2 - rect.r1 + 1;
+        const area = width * height;
+        const insideClues = currentPuzzle.clues.filter((cl) =>
+          isInsideRect(rect, cl.r, cl.c)
+        );
+
+        if (insideClues.length === 0) {
+          showToast('숫자가 없는 직사각형이 있습니다.');
+          return;
+        }
+        if (insideClues.length > 1) {
+          showToast('숫자가 두 개 이상 들어간 직사각형이 있습니다.');
+          return;
+        }
+        if (insideClues[0].value !== area) {
+          showToast('어떤 직사각형의 넓이가 숫자와 일치하지 않습니다.');
+          return;
+        }
+      }
+
+      for (const clue of currentPuzzle.clues) {
+        const idx = rectangles.findIndex((rect) =>
+          isInsideRect(rect, clue.r, clue.c)
+        );
+        if (idx < 0) {
+          showToast('어떤 숫자는 직사각형 안에 포함되지 않았습니다.');
+          return;
+        }
+      }
+
+      showToast('정답입니다! 🎉');
+    }
+
+    function openHintModal() {
+      if (!currentPuzzle) return;
+      const N = currentPuzzle.size;
+      const values = [...new Set(currentPuzzle.clues.map((cl) => cl.value))].sort(
+        (a, b) => a - b
+      );
+
+      hintContentEl.innerHTML = '';
+      values.forEach((v) => {
+        const pf = formatFactorization(v);
+        const pairs = factorPairsWithin(v, N);
+        const pairText =
+          pairs.length === 0
+            ? '가능한 직사각형 없음 (현재 격자 크기에서는 배치 불가)'
+            : pairs.map(([a, b]) => `${a}×${b}`).join(', ');
+
+        const block = document.createElement('div');
+        block.className =
+          'border-b border-slate-700 pb-2 last:border-b-0 last:pb-0';
+        block.innerHTML = `
+          <div class="font-semibold mb-0.5">숫자 ${v}</div>
+          <div class="text-xs text-slate-300 mb-0.5">
+            소인수분해: <span class="font-mono">${pf}</span>
+          </div>
+          <div class="text-xs text-slate-300">
+            가능한 직사각형 크기 (가로×세로, ${N}×${N} 안에서):<br/>
+            <span class="font-mono">${pairText}</span>
+          </div>
+        `;
+        hintContentEl.appendChild(block);
+      });
+
+      hintModalEl.classList.remove('hidden');
+      hintModalEl.classList.add('flex');
+    }
+
+    function closeHintModal() {
+      hintModalEl.classList.add('hidden');
+      hintModalEl.classList.remove('flex');
+    }
+
+    puzzleSelectEl.addEventListener('change', (e) => {
+      loadPuzzle(e.target.value);
+    });
+    resetBtn.addEventListener('click', resetBoard);
+    eraseToggleBtn.addEventListener('click', toggleEraseMode);
+    checkBtn.addEventListener('click', checkAnswer);
+    hintBtn.addEventListener('click', openHintModal);
+    closeHintBtn.addEventListener('click', closeHintModal);
+    hintModalEl.addEventListener('click', (e) => {
+      if (e.target === hintModalEl) closeHintModal();
+    });
+
+    boardEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-row][data-col]');
+      if (!btn) return;
+      const r = parseInt(btn.dataset.row, 10);
+      const c = parseInt(btn.dataset.col, 10);
+      handleCellClick(r, c);
+    });
+
+    boardEl.addEventListener('mousemove', (e) => {
+      const btn = e.target.closest('button[data-row][data-col]');
+      if (!btn) return;
+      const r = parseInt(btn.dataset.row, 10);
+      const c = parseInt(btn.dataset.col, 10);
+      handleCellHover(r, c);
+    });
+
+    // ESC로 시작점 취소
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (startCell) {
+          startCell = null;
+          hoverCell = null;
+          render();
+        }
+      }
+    });
+
+    // 오른쪽 클릭: 직사각형 삭제 또는 시작점 취소
+    boardEl.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const btn = e.target.closest('button[data-row][data-col]');
+      if (btn) {
+        const r = parseInt(btn.dataset.row, 10);
+        const c = parseInt(btn.dataset.col, 10);
+        const idx = findRectIndexAtCell(r, c);
+        if (idx >= 0) {
+          rectangles.splice(idx, 1);
+          startCell = null;
+          hoverCell = null;
+          render();
+        } else if (startCell) {
+          startCell = null;
+          hoverCell = null;
+          render();
+        }
+      } else if (startCell) {
+        startCell = null;
+        hoverCell = null;
+        render();
+      }
+    });
+
+    // 초기 퍼즐 로드
+    loadPuzzle(puzzleSelectEl.value);
+  </script>
+</body>
+</html>
